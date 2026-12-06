@@ -172,13 +172,26 @@ Dữ liệu nằm ở `workspace/<engagement>/`: `recon.db`, `evidence/<run>/<st
 
 ## Chế độ agent (OpenCode, tùy chọn)
 
+Cần OpenCode ≥ 2.x. `opencode.json` khai báo MCP server `reconpilot` (lệnh `reconpilot mcp`, dùng engagement đã `init` gần nhất).
+
 ```bash
-opencode auth login        # một lần
-opencode                   # trong thư mục reconpilot/, opencode.json tự nạp MCP server
+source .venv/bin/activate   # để OpenCode tìm thấy lệnh `reconpilot`
+opencode auth login         # một lần: chọn nhà cung cấp model
+opencode                    # mở trong thư mục reconpilot/
 ```
 
-Chọn agent `planner`, giao việc, ví dụ: *"Chạy profile standard cho scanme, xác minh finding từ medium trở lên, xuất báo cáo HTML."*
-Agent bị chặn `bash`/`webfetch`; mọi truy cập mạng phải qua MCP tool có tham số kiểu cố định.
+Chọn agent `planner` rồi giao việc, ví dụ: *"Chạy profile standard, xác minh finding từ medium trở lên, xuất báo cáo HTML."*
+
+| Agent | Vai trò | Tool MCP được phép |
+|---|---|---|
+| `planner` (primary) | Đọc scope, chạy pipeline, giao việc | `scope_show` `run_start` `run_status` `diff`, gọi 3 subagent dưới |
+| `analyst` | Chọn asset đáng đào sâu, targeted scan | `scope_show` `assets_query` `asset_detail` `targeted_scan` `job_status` |
+| `validator` | Xác minh finding, đặt status | `findings_query` `evidence_get` `validate_finding` `finding_update` |
+| `reporter` | Tóm tắt điều hành, xuất báo cáo | `findings_query` `diff` `report_build` |
+
+Quyền theo nguyên tắc **least-privilege**: mỗi agent mở đầu bằng rule `* → deny` rồi chỉ allow đúng tool của mình
+(OpenCode áp dụng rule khớp sau cùng). Không agent nào có shell, webfetch, đọc hay sửa file. Mọi truy cập mạng
+đều phải qua MCP tool có tham số kiểu cố định.
 
 ## Lỗi thường gặp
 
@@ -189,13 +202,23 @@ Agent bị chặn `bash`/`webfetch`; mọi truy cập mạng phải qua MCP tool
 | Stage báo `SKIP (ScopeError: empty target list)` | Mọi host bị lọc. `reconpilot status` để xem host nào bị loại, vì sao |
 | Stage active bị `SKIP (active bị từ chối)` | `mode: passive` hoặc hết `valid_until` trong scope.yaml |
 
-## Phát triển
+## Phát triển và kiểm thử
 
 ```bash
 uv pip install -e '.[dev]'
-pytest -q                       # unit test: scope (44 case), parser (fixture thật), DB/diff/MCP
 ruff check src tests
+pytest -q -m "not e2e"          # nhanh, không cần mạng hay scanner
 ```
+
+Bộ test có 3 tầng:
+
+| Tầng | Lệnh | Kiểm tra |
+|---|---|---|
+| Unit + contract | `pytest -m "not e2e"` | Scope (44 case), parser (fixture thật), DB/diff/scoring/MCP; cấu hình agent khớp MCP server và đúng least-privilege |
+| E2E qua MCP | `pytest -m "e2e and not llm"` | MCP client thật qua stdio, đi đủ quy trình planner → analyst → validator → reporter trên **lab local** (`127.0.0.1`, có lỗ hổng biết trước + server "bẫy" ngoài scope). Cần scanner đã cài; mất khoảng 3 phút |
+| E2E với LLM | `RECONPILOT_E2E_LLM=1 RECONPILOT_E2E_MODEL=<provider/model> pytest -m llm` | `opencode run --agent planner` tự điều phối engagement; kiểm tra bằng tác dụng thật (run, báo cáo, 0 request ra ngoài scope). Tốn quota model |
+
+Test e2e chỉ quét lab trên máy của bạn, không gửi traffic ra Internet. Nếu thiếu tool hoặc provider hết quota, test sẽ tự skip.
 
 Cấu trúc thư mục:
 
@@ -218,7 +241,7 @@ src/reconpilot/
 - Native Windows chưa được hỗ trợ, hãy dùng WSL2 hoặc Docker.
 - naabu chỉ quét port trên IPv4.
 - Chưa có lab benchmark tự động (`benchmark/`) để đo recall/precision.
-- Phần agent OpenCode mới dừng ở mức cấu hình, chưa có bộ test end-to-end.
+- Test e2e với LLM thật phụ thuộc chất lượng model: model nhỏ có thể không gọi đủ tool, cần chạy lại hoặc đổi model.
 
 ## Đóng góp
 

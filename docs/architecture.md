@@ -73,3 +73,14 @@ Bảng `seen(run_id, kind, key, value)` lưu snapshot asset, finding và công n
 
 Mọi response ≤ 4 KB và phân trang bằng `cursor`. `targeted_scan` bị giới hạn: tối đa 20 asset mỗi lần,
 3 lần mỗi run, tag nuclei phải khớp regex và không nằm trong danh sách cấm.
+
+## Agent OpenCode và kiểm thử
+
+Mỗi agent trong `.opencode/agent/*.md` khai báo `permissions` theo least-privilege: rule đầu là `* → deny`,
+sau đó allow đúng các tool `reconpilot_<tool>` của vai trò đó. Planner được thêm quyền `subagent` cho analyst,
+validator và reporter. `tests/unit/test_agent_contract.py` giữ cho cấu hình này luôn khớp với bảng trong spec
+và với danh sách tool thật của MCP server.
+
+`tests/e2e/` dựng một lab local gồm web app có `/.git/config` lộ, thiếu CSP, cookie thiếu HttpOnly, cùng một server
+bẫy mà lab có link trỏ tới nhưng nằm ngoài scope. Test chạy đúng chuỗi tool mà 4 agent được phép gọi, qua MCP
+stdio thật, rồi kiểm tra kết quả bằng DB, audit_log và số request server bẫy nhận được.

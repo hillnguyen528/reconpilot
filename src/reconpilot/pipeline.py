@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable
 
-from .config import PORT_ORDER, SEVERITIES, Profile, load_profiles, load_tech_tags
+from .config import PORT_LIMIT, PORT_ORDER, SEVERITIES, Profile, load_profiles, load_tech_tags, port_count
 from .db.repo import Repo
 from .runner import Runner, ToolMissing
 from .scope import Scope, ScopeError
@@ -42,7 +42,15 @@ class RunContext:
 
     @property
     def ports(self) -> str:
+        """Port thực tế: scope luôn là trần. Danh sách tùy chỉnh trong scope là tuyệt đối;
+        danh sách tùy chỉnh trong profile chỉ được dùng khi không vượt số port scope cho phép."""
         a, b = self.profile.ports, self.scope.cfg.limits.ports
+        if "none" in (a, b):
+            return "none"
+        if b not in PORT_ORDER:
+            return b
+        if a not in PORT_ORDER:
+            return a if port_count(a) <= PORT_LIMIT[b] else b
         return a if PORT_ORDER[a] <= PORT_ORDER[b] else b
 
     @property

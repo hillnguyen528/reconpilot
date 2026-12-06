@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.2.0] - 2026-12-06
+
+### Thêm
+- Bộ test e2e cho lớp agent:
+  - **contract**: cấu hình agent khớp đúng bảng phân quyền trong spec và tool thật của MCP server; prompt không nhắc tool ngoài quyền; OpenCode thật đọc được agent.
+  - **MCP e2e**: MCP client thật qua stdio đi đủ quy trình 4 agent trên lab local, có server "bẫy" ngoài scope; kiểm tra tiêu chí nghiệm thu (0 request ngoài scope, finding có evidence, response ≤ 4 KB, giới hạn targeted scan, audit actor).
+  - **LLM e2e** (opt-in): `opencode run --agent planner` điều phối thật, tự skip khi provider hết quota.
+- `limits.ports` / profile `ports` nhận danh sách port tùy chỉnh (`80,443,8000-8100`).
+- CI tách hai job: unit (Python 3.11–3.13) và e2e (cài scanner thật, quét lab).
+
+### Sửa
+- `opencode.json` chuyển sang định dạng OpenCode v2 (`mcp.servers`, `permissions`). Định dạng cũ khiến MCP server không được nạp.
+- Phân quyền agent theo least-privilege (`* → deny` rồi allow từng tool). Trước đây rule mặc định `* → allow` cho phép mọi agent gọi mọi tool.
+- Frontmatter của agent là YAML hợp lệ (description có dấu `:` giờ được đặt trong dấu nháy).
+
 ## [0.1.0] - 2026-12-06
 
 ### Thêm

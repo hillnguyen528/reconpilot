@@ -18,13 +18,14 @@ sửa lỗi, viết test, cải thiện tài liệu hay thêm parser cho tool m�
 git clone https://github.com/hillnguyen528/reconpilot.git reconpilot && cd reconpilot
 uv venv --python 3.12 && source .venv/bin/activate
 uv pip install -e '.[dev]'
-pytest -q && ruff check src tests
+ruff check src tests && pytest -q -m "not e2e"
+pytest -q -m "e2e and not llm"      # nếu đã cài scanner: quét lab local ~3 phút
 ```
 
 1. Mở issue mô tả vấn đề hoặc ý tưởng trước khi làm thay đổi lớn.
 2. Tạo nhánh từ `main`: `feat/<tên>`, `fix/<tên>`, `docs/<tên>`.
 3. Commit theo [Conventional Commits](https://www.conventionalcommits.org/): `feat: thêm parser tlsx`, `fix(scope): ...`.
-4. PR cần pass `pytest` và `ruff`, kèm test cho hành vi mới.
+4. PR cần pass `ruff` và cả hai job CI (unit, e2e), kèm test cho hành vi mới. Thay đổi quyền agent phải cập nhật `tests/unit/test_agent_contract.py`.
 
 ## Thêm một stage hoặc tool mới
 

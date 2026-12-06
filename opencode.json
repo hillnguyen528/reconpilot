@@ -1,11 +1,18 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "reconpilot": {
-      "type": "local",
-      "command": ["reconpilot", "mcp", "--workspace", "./workspace/scanme"],
-      "enabled": true
+    "servers": {
+      "reconpilot": {
+        "type": "local",
+        "command": ["reconpilot", "mcp"]
+      }
     }
   },
-  "permission": { "bash": "deny", "webfetch": "deny", "edit": "ask" }
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "deny" },
+    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "websearch", "resource": "*", "effect": "deny" },
+    { "action": "browser", "resource": "*", "effect": "deny" },
+    { "action": "edit", "resource": "*", "effect": "ask" }
+  ]
 }

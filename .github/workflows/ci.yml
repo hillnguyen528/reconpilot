@@ -3,8 +3,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
 jobs:
-  test:
+  unit:
+    name: Unit + contract (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -14,6 +17,38 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -e '.[dev]' ruff
+      - run: pip install -e '.[dev]'
       - run: ruff check src tests
-      - run: pytest -q
+      - run: pytest -q -m "not e2e"
+
+  e2e:
+    name: E2E — 4 agent qua MCP trên lab local
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - name: Cache scanner binaries
+        id: cache-go
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin
+          key: scanners-${{ runner.os }}-naabu2.8.0-httpx1.13.0-nuclei3.11.1-katana1.9.0-tlsx1.5.0
+      - run: sudo apt-get update && sudo apt-get install -y nmap libpcap-dev
+      - name: Cài scanner
+        if: steps.cache-go.outputs.cache-hit != 'true'
+        run: |
+          go install github.com/projectdiscovery/naabu/v2/cmd/naabu@v2.8.0
+          go install github.com/projectdiscovery/httpx/cmd/httpx@v1.13.0
+          go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.1
+          go install github.com/projectdiscovery/katana/cmd/katana@v1.9.0
+          go install github.com/projectdiscovery/tlsx/cmd/tlsx@v1.5.0
+      - run: ~/go/bin/nuclei -update-templates -silent
+      - run: pip install -e '.[dev]'
+      - run: pytest -q -m "e2e and not llm" -rs

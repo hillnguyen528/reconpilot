@@ -14,6 +14,6 @@ exclude:
 limits:
   rps_per_host: 10
   max_concurrency: 25
-  ports: top-1000
+  ports: top-1000       # none | top-100 | top-1000 | full | danh sách: "80,443,8000-8100"
   nuclei_severity: [low, medium, high, critical]
   nuclei_exclude_tags: [dos, fuzz, intrusive, brute-force]

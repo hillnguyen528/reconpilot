@@ -25,7 +25,7 @@ class Ports(Stage):
         t = ctx.timeout(self.name, self.timeout_s)
         try:
             res = await ctx.runner.exec(stage=self.name, tool="naabu", active=True, targets=ips,
-                                        args=["-json", "-silent", "-nc", *TOP[ctx.ports],
+                                        args=["-json", "-silent", "-nc", *TOP.get(ctx.ports, ["-p", ctx.ports]),
                                               "-rate", str(ctx.profile.naabu_rate), "-c", str(ctx.concurrency)],
                                         timeout_s=t)
             found = parsers.naabu(res.lines)
@@ -33,7 +33,7 @@ class Ports(Stage):
         except ToolMissing:
             ctx.log("    naabu không có -> nmap -sT")
             res = await ctx.runner.exec(stage=self.name, tool="nmap", active=True, targets=ips, input_flag="-iL",
-                                        args=["-sT", "-Pn", "-T3", "--open", *NMAP_TOP[ctx.ports], "-oX", "-"],
+                                        args=["-sT", "-Pn", "-T3", "--open", *NMAP_TOP.get(ctx.ports, ["-p", ctx.ports]), "-oX", "-"],
                                         out_name="nmap_ports.xml", timeout_s=t)
             found = parsers.nmap_xml(res.path.read_text())
             src = "nmap"

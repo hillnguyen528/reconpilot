@@ -1,6 +1,6 @@
 [project]
 name = "reconpilot"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pipeline recon có kiểm soát scope + MCP server — công cụ mục đích học tập"
 readme = "README.md"
 license = { text = "MIT" }
@@ -42,6 +42,10 @@ packages = ["src/reconpilot"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+  "e2e: cần scanner thật (naabu, httpx, nuclei, katana, nmap); quét lab local 127.0.0.1",
+  "llm: cần OpenCode + model; bật bằng RECONPILOT_E2E_LLM=1",
+]
 
 [tool.ruff]
 line-length = 130

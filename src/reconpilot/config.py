@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import re
 from datetime import datetime
 from importlib import resources
 from pathlib import Path
@@ -12,6 +13,32 @@ import yaml
 from pydantic import BaseModel, Field, field_validator
 
 PORT_ORDER = {"none": 0, "top-100": 1, "top-1000": 2, "full": 3}
+PORT_LIMIT = {"none": 0, "top-100": 100, "top-1000": 1000, "full": 65535}
+PORT_LIST_RE = re.compile(r"^\d{1,5}(-\d{1,5})?(,\d{1,5}(-\d{1,5})?)*$")
+
+
+def port_count(spec: str) -> int:
+    """Số port của một danh sách tùy chỉnh `80,443,8000-8100`."""
+    n = 0
+    for part in spec.split(","):
+        a, _, b = part.partition("-")
+        n += (int(b) - int(a) + 1) if b else 1
+    return n
+
+
+def check_ports(v: str) -> str:
+    v = v.replace(" ", "")
+    if v in PORT_ORDER:
+        return v
+    if not PORT_LIST_RE.match(v):
+        raise ValueError("ports phải là none | top-100 | top-1000 | full | danh sách như 80,443,8000-8100")
+    for part in v.split(","):
+        a, _, b = part.partition("-")
+        if not (1 <= int(a) <= 65535) or (b and not (int(a) <= int(b) <= 65535)):
+            raise ValueError(f"port không hợp lệ: {part}")
+    return v
+
+
 SEVERITIES = ["info", "low", "medium", "high", "critical"]
 
 
@@ -30,9 +57,14 @@ class Targets(BaseModel):
 class Limits(BaseModel):
     rps_per_host: int = Field(10, ge=1, le=1000)
     max_concurrency: int = Field(25, ge=1, le=500)
-    ports: Literal["none", "top-100", "top-1000", "full"] = "top-1000"
+    ports: str = "top-1000"   # none | top-100 | top-1000 | full | "80,443,8000-8100"
     nuclei_severity: list[str] = Field(default_factory=lambda: ["low", "medium", "high", "critical"])
     nuclei_exclude_tags: list[str] = Field(default_factory=lambda: ["dos", "fuzz", "intrusive", "brute-force"])
+
+    @field_validator("ports")
+    @classmethod
+    def _ports(cls, v: str) -> str:
+        return check_ports(v)
 
 
 class ScopeConfig(BaseModel):
@@ -63,13 +95,18 @@ def load_scope_file(path: Path) -> tuple[ScopeConfig, str]:
 class Profile(BaseModel):
     name: str = ""
     stages: list[str]
-    ports: Literal["none", "top-100", "top-1000", "full"] = "top-1000"
+    ports: str = "top-1000"
     nmap_sv: bool = False
     nuclei_severity: list[str] = Field(default_factory=lambda: ["medium", "high", "critical"])
     rps: int = 10
     naabu_rate: int = 300
     katana_depth: int = 2
     stage_timeouts: dict[str, int] = Field(default_factory=dict)
+
+    @field_validator("ports")
+    @classmethod
+    def _ports(cls, v: str) -> str:
+        return check_ports(v)
 
 
 def _load_yaml(name: str, configs_dir: Path | None) -> dict:
