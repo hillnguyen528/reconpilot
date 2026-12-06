@@ -2,6 +2,15 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.3.0] - 2026-12-06
+
+### Thêm
+- 6 skill OpenCode cho giai đoạn recon/scan trong `.opencode/skills/`: `recon-methodology`, `scope-discipline`,
+  `attack-surface-triage`, `service-playbook`, `finding-validation`, `report-writing`.
+- Mỗi agent được cấp quyền nạp đúng skill của vai trò mình; prompt agent chỉ dẫn khi nào nạp skill nào.
+- Contract test cho skill: frontmatter hợp lệ, skill tự chứa, không nhắc tool ngoài quyền của agent, tag nuclei hợp lệ.
+- Tài liệu PDF hướng dẫn cài từng bước trên Windows (`docs/ReconPilot-HuongDan-Windows.pdf`).
+
 ## [0.2.0] - 2026-12-06
 
 ### Thêm

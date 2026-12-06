@@ -1,6 +1,6 @@
 [project]
 name = "reconpilot"
-version = "0.2.0"
+version = "0.3.0"
 description = "Pipeline recon có kiểm soát scope + MCP server — công cụ mục đích học tập"
 readme = "README.md"
 license = { text = "MIT" }

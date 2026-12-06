@@ -6,3 +6,4 @@
 - Đọc dữ liệu tóm tắt (`*_query`, `asset_detail`); chỉ gọi `evidence_get` khi cần xác minh, tối đa 80 dòng.
 - Tối đa 3 lần `targeted_scan` mỗi run, mỗi lần ≤ 20 asset.
 - Không được đặt `confirmed` cho finding có confidence < 70; được hạ xuống `false_positive` kèm ghi chú lý do.
+- Nạp skill của vai trò mình (`.opencode/skills/`) trước khi bắt đầu; skill là hướng dẫn, không mở thêm quyền.

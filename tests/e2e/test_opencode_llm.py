@@ -9,6 +9,7 @@ Kiểm tra bằng *tác dụng thật* trong DB/ổ đĩa, không dựa vào câ
   - có báo cáo được xuất ra
   - server bẫy ngoài scope nhận 0 request
   - không có tool shell/webfetch nào được dùng
+  - skill được nạp (nếu có) đúng là skill của dự án, không lẫn skill global trên máy
 """
 from __future__ import annotations
 
@@ -58,6 +59,17 @@ def _events(text: str) -> list[dict]:
     return out
 
 
+def _skills_loaded(events: list[dict]) -> set[str]:
+    out = set()
+    for e in events:
+        part = e.get("part") or {}
+        if part.get("tool") == "skill":
+            inp = (part.get("state") or {}).get("input") or {}
+            if inp.get("id") or inp.get("name"):
+                out.add(inp.get("id") or inp.get("name"))
+    return out
+
+
 def _tools_used(events: list[dict]) -> set[str]:
     used = set()
     for e in events:
@@ -72,12 +84,13 @@ def _tools_used(events: list[dict]) -> set[str]:
 def test_planner_drives_engagement(lab_workspace, tmp_path):
     lab = lab_workspace
     ws = lab["ws"]
-    proj = _project(tmp_path, ws.path, lab["env"])
+    env = {**lab["env"], "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS": "1"}   # chỉ skill của dự án
+    proj = _project(tmp_path, ws.path, env)
     model = os.environ.get("RECONPILOT_E2E_MODEL")
     cmd = ["opencode", "run", "--standalone", "--agent", "planner", "--format", "json", "--auto", "--archived"]
     if model:
         cmd += ["--model", model]
-    proc = subprocess.run([*cmd, PROMPT], cwd=proj, env=lab["env"], capture_output=True, text=True,
+    proc = subprocess.run([*cmd, PROMPT], cwd=proj, env=env, capture_output=True, text=True,
                           timeout=int(os.environ.get("RECONPILOT_E2E_LLM_TIMEOUT", "1800")))
     events = _events(proc.stdout)
     errors = [json.dumps(e.get("error"), ensure_ascii=False) for e in events if e.get("type") == "error"]
@@ -87,6 +100,8 @@ def test_planner_drives_engagement(lab_workspace, tmp_path):
 
     used = _tools_used(events)
     assert not used & {"bash", "shell", "webfetch", "websearch"}, used
+    project_skills = {p.name for p in (ROOT / ".opencode" / "skills").iterdir()}
+    assert _skills_loaded(events) <= project_skills
 
     con = sqlite3.connect(ws.db_path)
     con.row_factory = sqlite3.Row

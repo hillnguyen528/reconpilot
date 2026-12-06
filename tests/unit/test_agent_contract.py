@@ -1,7 +1,7 @@
-"""Contract giữa cấu hình OpenCode (opencode.json, .opencode/agent/*.md) và MCP server.
+"""Contract giữa cấu hình OpenCode (opencode.json, .opencode/agent/*.md, .opencode/skills/*/SKILL.md) và MCP server.
 
-Bắt các lỗi kiểu: agent được cấp tool không tồn tại, prompt bảo agent gọi tool nó không có quyền,
-quyền rộng hơn spec, hoặc shell/webfetch bị mở.
+Bắt các lỗi kiểu: agent được cấp tool không tồn tại, prompt hoặc skill bảo agent gọi tool nó không có quyền,
+quyền rộng hơn spec, skill hỏng frontmatter, hoặc shell/webfetch bị mở.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from reconpilot.workspace import Workspace
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENT_DIR = ROOT / ".opencode" / "agent"
+SKILL_DIR = ROOT / ".opencode" / "skills"
 
 # Bảng "4 agent OpenCode" trong spec: agent -> MCP tool được dùng
 SPEC = {
@@ -28,6 +29,14 @@ SPEC = {
     "validator": {"findings_query", "evidence_get", "validate_finding", "finding_update"},
     "reporter": {"findings_query", "diff", "report_build"},
 }
+# agent -> skill được phép nạp
+SKILLS = {
+    "planner": {"recon-methodology", "scope-discipline"},
+    "analyst": {"scope-discipline", "attack-surface-triage", "service-playbook"},
+    "validator": {"finding-validation"},
+    "reporter": {"report-writing"},
+}
+SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FORBIDDEN = {"shell", "webfetch", "websearch", "browser", "edit", "read", "glob", "grep"}
 
 
@@ -54,6 +63,12 @@ def mcp_tools(tmp_path_factory) -> set[str]:
     tools = asyncio.run(build_server(ws).list_tools())
     tools = getattr(tools, "tools", tools)
     return {t.name for t in tools}
+
+
+def load_skill(name: str) -> tuple[dict, str]:
+    text = (SKILL_DIR / name / "SKILL.md").read_text(encoding="utf-8")
+    _, fm, body = text.split("---", 2)
+    return yaml.safe_load(fm), body
 
 
 def test_agent_files_exist():
@@ -96,6 +111,48 @@ def test_planner_delegates_only_to_subagents():
         assert load_agent(s)[0]["mode"] == "subagent"
 
 
+def test_skill_files_valid():
+    names = {p.name for p in SKILL_DIR.iterdir() if p.is_dir()}
+    assert names == set().union(*SKILLS.values()), "skill không agent nào dùng, hoặc agent trỏ tới skill không có"
+    for name in names:
+        meta, body = load_skill(name)
+        assert meta["name"] == name and SKILL_NAME_RE.match(name) and len(name) <= 64
+        assert 20 <= len(meta["description"]) <= 1024
+        assert len(body.strip()) > 500
+        # agent bị chặn `read`, nên skill phải gói gọn trong SKILL.md (không file phụ)
+        assert [p.name for p in (SKILL_DIR / name).iterdir()] == ["SKILL.md"], name
+
+
+@pytest.mark.parametrize("name", sorted(SPEC))
+def test_agent_skill_permissions(name):
+    meta, body = load_agent(name)
+    granted = {p["resource"] for p in allowed(meta) if p["action"] == "skill"}
+    assert granted == SKILLS[name]
+    mentioned = {s for s in set().union(*SKILLS.values()) if re.search(rf"`{s}`", body)}
+    assert mentioned == granted, f"{name}: prompt nhắc skill {mentioned}, được cấp {granted}"
+
+
+@pytest.mark.parametrize("name", sorted(SPEC))
+def test_skills_only_mention_agent_tools(name, mcp_tools):
+    """Skill không được hướng dẫn agent gọi MCP tool mà agent đó không có quyền."""
+    for skill in SKILLS[name]:
+        meta, body = load_skill(skill)
+        text = meta["description"] + body
+        mentioned = {t for t in mcp_tools if re.search(rf"\b{t}\b", text)}
+        assert mentioned <= SPEC[name], f"skill {skill} (agent {name}) nhắc {mentioned - SPEC[name]}"
+
+
+def test_skill_nuclei_tags_allowed():
+    """Tag nuclei gợi ý trong skill phải hợp lệ với targeted_scan và không thuộc nhóm bị cấm mặc định."""
+    from reconpilot.targeted import TAG_RE
+    banned = {"dos", "fuzz", "intrusive", "brute-force", "default-login"}
+    _, body = load_skill("attack-surface-triage")
+    table = body.split("## Map công nghệ → tag nuclei", 1)[1].split("##", 1)[0]
+    rows = [ln.split("|")[2] for ln in table.splitlines() if ln.startswith("|") and "---" not in ln][1:]
+    tags = {t for r in rows for t in re.findall(r"`([^`]+)`", r)}
+    assert tags and all(TAG_RE.match(t) for t in tags) and not tags & banned
+
+
 def test_agents_md_rules():
     text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     for must in ("evidence_id", "scope", "confirmed", "targeted_scan"):
@@ -112,3 +169,5 @@ def test_opencode_parses_agents():
         perms = [(p["action"], p["effect"]) for p in agents[name]["permissions"]]
         assert ("*", "deny") in perms
         assert ("shell", "deny") in perms
+        skills = {p["resource"] for p in agents[name]["permissions"] if p["action"] == "skill" and p["effect"] == "allow"}
+        assert skills == SKILLS[name]

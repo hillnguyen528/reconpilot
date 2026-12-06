@@ -81,6 +81,10 @@ sau đó allow đúng các tool `reconpilot_<tool>` của vai trò đó. Planner
 validator và reporter. `tests/unit/test_agent_contract.py` giữ cho cấu hình này luôn khớp với bảng trong spec
 và với danh sách tool thật của MCP server.
 
+Skill trong `.opencode/skills/<tên>/SKILL.md` là kiến thức theo vai trò (phương pháp recon, kỷ luật scope, xếp hạng
+bề mặt tấn công, playbook dịch vụ, xác minh finding, viết báo cáo). Agent nạp skill qua quyền `skill` theo tên.
+Vì agent bị chặn `read`, mỗi skill phải gói gọn trong một file `SKILL.md`, không có file phụ.
+
 `tests/e2e/` dựng một lab local gồm web app có `/.git/config` lộ, thiếu CSP, cookie thiếu HttpOnly, cùng một server
 bẫy mà lab có link trỏ tới nhưng nằm ngoài scope. Test chạy đúng chuỗi tool mà 4 agent được phép gọi, qua MCP
 stdio thật, rồi kiểm tra kết quả bằng DB, audit_log và số request server bẫy nhận được.

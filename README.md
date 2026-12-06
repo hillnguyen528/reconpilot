@@ -193,6 +193,23 @@ Quyền theo nguyên tắc **least-privilege**: mỗi agent mở đầu bằng r
 (OpenCode áp dụng rule khớp sau cùng). Không agent nào có shell, webfetch, đọc hay sửa file. Mọi truy cập mạng
 đều phải qua MCP tool có tham số kiểu cố định.
 
+### Skill cho giai đoạn recon/scan
+
+`.opencode/skills/` chứa 6 skill (định dạng chuẩn `SKILL.md`) mà OpenCode tự nạp. Mỗi agent chỉ được phép nạp
+skill của vai trò mình (`{ action: skill, resource: <tên>, effect: allow }`):
+
+| Skill | Agent | Nội dung |
+|---|---|---|
+| `recon-methodology` | planner | Thứ tự giai đoạn, chọn profile, đọc `run_status`, xử lý run partial/stopped, điều kiện dừng |
+| `scope-discipline` | planner, analyst | Include/exclude, wildcard, CNAME bên thứ ba (CDN/PaaS), cửa sổ thời gian, xử lý khi bị từ chối |
+| `attack-surface-triage` | analyst | Rubric chấm điểm asset, chọn `nmap_sv`/`nuclei_tags`/`screenshot` trong ngân sách 3 lượt, map công nghệ → tag nuclei |
+| `service-playbook` | analyst | Bảng port → dịch vụ → rủi ro → bước kế tiếp được phép; cách đọc version (backport) |
+| `finding-validation` | validator | Thang confidence, checklist đọc evidence, mẫu false positive theo loại, mẫu ghi chú |
+| `report-writing` | reporter | Khung executive summary tiếng Việt, ngôn ngữ rủi ro, khuyến nghị khắc phục mẫu, phần giới hạn |
+
+Skill chỉ là hướng dẫn, không mở thêm quyền: agent vẫn chỉ gọi được MCP tool của mình. Contract test kiểm tra
+mỗi skill không nhắc tool mà agent dùng nó không có quyền, và tag nuclei gợi ý không thuộc nhóm bị cấm.
+
 ## Lỗi thường gặp
 
 | Triệu chứng | Cách xử lý |
@@ -214,7 +231,7 @@ Bộ test có 3 tầng:
 
 | Tầng | Lệnh | Kiểm tra |
 |---|---|---|
-| Unit + contract | `pytest -m "not e2e"` | Scope (44 case), parser (fixture thật), DB/diff/scoring/MCP; cấu hình agent khớp MCP server và đúng least-privilege |
+| Unit + contract | `pytest -m "not e2e"` | Scope (44 case), parser (fixture thật), DB/diff/scoring/MCP; cấu hình agent và skill khớp MCP server, đúng least-privilege |
 | E2E qua MCP | `pytest -m "e2e and not llm"` | MCP client thật qua stdio, đi đủ quy trình planner → analyst → validator → reporter trên **lab local** (`127.0.0.1`, có lỗ hổng biết trước + server "bẫy" ngoài scope). Cần scanner đã cài; mất khoảng 3 phút |
 | E2E với LLM | `RECONPILOT_E2E_LLM=1 RECONPILOT_E2E_MODEL=<provider/model> pytest -m llm` | `opencode run --agent planner` tự điều phối engagement; kiểm tra bằng tác dụng thật (run, báo cáo, 0 request ra ngoài scope). Tốn quota model |
 
