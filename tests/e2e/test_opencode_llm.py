@@ -92,6 +92,8 @@ def test_planner_drives_engagement(lab_workspace, tmp_path):
         cmd += ["--model", model]
     proc = subprocess.run([*cmd, PROMPT], cwd=proj, env=env, capture_output=True, text=True,
                           timeout=int(os.environ.get("RECONPILOT_E2E_LLM_TIMEOUT", "1800")))
+    if log := os.environ.get("RECONPILOT_E2E_LLM_LOG"):     # lưu event JSON để xem lại agent đã làm gì
+        Path(log).write_text(proc.stdout + "\n--- stderr ---\n" + proc.stderr, encoding="utf-8")
     events = _events(proc.stdout)
     errors = [json.dumps(e.get("error"), ensure_ascii=False) for e in events if e.get("type") == "error"]
     if any(s.lower() in err.lower() for err in errors for s in SKIP_ERRORS):

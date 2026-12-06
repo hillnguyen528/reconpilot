@@ -9,6 +9,32 @@ ReconPilot là một CLI + MCP server viết bằng Python. Nó ghép các công
 (subfinder, dnsx, naabu, httpx, katana, nuclei, tlsx, gau, nmap) thành một pipeline recon có kiểm soát scope,
 chuẩn hóa kết quả vào SQLite và xuất báo cáo có bằng chứng.
 
+## Dùng nhanh với OpenCode
+
+Sau khi [cài đặt](#cài-đặt) (`reconpilot doctor` báo OK), mở OpenCode ngay trong thư mục repo và gõ một lệnh:
+
+```bash
+cd reconpilot
+opencode
+```
+
+```
+/recon scanme.nmap.org
+/recon 45.33.32.156 deep
+/recon example.com passive
+```
+
+Lệnh `/recon <ip|domain|url> [passive|standard|deep]` giao việc cho agent `planner`:
+
+1. **Hỏi bạn xác nhận cấp phép** (ai cấp phép, căn cứ). Bạn không xác nhận thì dừng, không gửi request nào.
+2. Gọi `engagement_init` để tự tạo scope hẹp nhất: domain kèm subdomain của nó, hoặc đúng IP đó (CIDR tối đa /24).
+   Scope có hạn 8 giờ, rps 5, tối đa top-1000 port, cấm tag nuclei `dos`/`fuzz`/`intrusive`/`brute-force`.
+3. Chạy pipeline, giao @analyst đào sâu, @validator xác minh finding, @reporter xuất báo cáo HTML.
+4. Trả về tóm tắt và đường dẫn báo cáo trong `workspace/<target>/reports/`.
+
+Không cần kích hoạt venv: `opencode.json` gọi thẳng `.venv/bin/reconpilot mcp`. Cần dải IP lớn hơn, quét full port
+hay nhiều target thì viết `scope.yaml` riêng và dùng CLI (`reconpilot init --scope ...`).
+
 ## Bạn học được gì từ dự án này
 
 - **Scope là hard gate trong code:** mọi target đi qua `scope.check()` trước khi tới tool. Có giới hạn thời hạn cấp phép, exclude luôn thắng include, phát hiện CNAME bên thứ ba.
@@ -172,19 +198,20 @@ Dữ liệu nằm ở `workspace/<engagement>/`: `recon.db`, `evidence/<run>/<st
 
 ## Chế độ agent (OpenCode, tùy chọn)
 
-Cần OpenCode ≥ 2.x. `opencode.json` khai báo MCP server `reconpilot` (lệnh `reconpilot mcp`, dùng engagement đã `init` gần nhất).
+Cần OpenCode ≥ 2.x. `opencode.json` khai báo MCP server `reconpilot` (lệnh `.venv/bin/reconpilot mcp`). Server theo
+engagement hiện hành (lần `init` hoặc `/recon` gần nhất); chưa có engagement thì agent tạo bằng `engagement_init`.
 
 ```bash
-source .venv/bin/activate   # để OpenCode tìm thấy lệnh `reconpilot`
 opencode auth login         # một lần: chọn nhà cung cấp model
 opencode                    # mở trong thư mục reconpilot/
 ```
 
-Chọn agent `planner` rồi giao việc, ví dụ: *"Chạy profile standard, xác minh finding từ medium trở lên, xuất báo cáo HTML."*
+Cách nhanh nhất là lệnh `/recon <target>` (xem [Dùng nhanh](#dùng-nhanh-với-opencode)). Với engagement đã `init` sẵn,
+chọn agent `planner` rồi giao việc, ví dụ: *"Chạy profile standard, xác minh finding từ medium trở lên, xuất báo cáo HTML."*
 
 | Agent | Vai trò | Tool MCP được phép |
 |---|---|---|
-| `planner` (primary) | Đọc scope, chạy pipeline, giao việc | `scope_show` `run_start` `run_status` `diff`, gọi 3 subagent dưới |
+| `planner` (primary) | Xác nhận cấp phép, tạo engagement, chạy pipeline, giao việc | `engagement_init` `scope_show` `run_start` `run_status` `diff`, hỏi người dùng, gọi 3 subagent dưới |
 | `analyst` | Chọn asset đáng đào sâu, targeted scan | `scope_show` `assets_query` `asset_detail` `targeted_scan` `job_status` |
 | `validator` | Xác minh finding, đặt status | `findings_query` `evidence_get` `validate_finding` `finding_update` |
 | `reporter` | Tóm tắt điều hành, xuất báo cáo | `findings_query` `diff` `report_build` |
@@ -192,6 +219,10 @@ Chọn agent `planner` rồi giao việc, ví dụ: *"Chạy profile standard, x
 Quyền theo nguyên tắc **least-privilege**: mỗi agent mở đầu bằng rule `* → deny` rồi chỉ allow đúng tool của mình
 (OpenCode áp dụng rule khớp sau cùng). Không agent nào có shell, webfetch, đọc hay sửa file. Mọi truy cập mạng
 đều phải qua MCP tool có tham số kiểu cố định.
+
+`opencode.json` còn chặn `reconpilot_*`, `execute` (code mode) và `subagent` ở tầng gốc, nên các agent có sẵn của
+OpenCode (`build`, `plan`, `general`...) không gọi được tool mạng nào. Agent mặc định khi mở OpenCode trong repo là
+`planner`.
 
 ### Skill cho giai đoạn recon/scan
 

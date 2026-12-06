@@ -183,9 +183,10 @@ def report(run_id: Optional[str] = typer.Argument(None),
 
 @app.command()
 def mcp(workspace: Optional[str] = WS_OPT, engagement: Optional[str] = ENG_OPT):
-    """MCP server (stdio) cho OpenCode."""
+    """MCP server (stdio) cho OpenCode. Không chỉ định workspace thì theo engagement hiện hành (có thể chưa có:
+    agent tạo bằng engagement_init qua lệnh /recon)."""
     from .mcp_server import serve
-    serve(_ws(workspace, engagement))
+    serve(_ws(workspace, engagement) if (workspace or engagement) else None)
 
 
 @app.command(hidden=True)

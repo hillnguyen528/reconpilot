@@ -7,6 +7,19 @@ description: "Quy trình điều phối một engagement recon/scan với ReconP
 
 Mục tiêu: đi từ scope đã được cấp phép tới báo cáo có evidence, **không bao giờ** chạm ngoài scope, và dùng ít request nhất có thể.
 
+## 0. Chưa có engagement
+
+Khi tool trả lỗi "chưa có engagement" hoặc người dùng đưa một IP/domain mới (lệnh `/recon <target>`):
+
+1. Hỏi **một lần** bằng tool `question`: có quyền quét target không, ai cấp phép, căn cứ là gì.
+2. Chỉ khi được xác nhận mới gọi `engagement_init`. Tool tự sinh scope hẹp nhất có thể:
+   - domain → chính domain đó và subdomain của nó (`include_subdomains=false` nếu chỉ được phép đúng một host);
+   - IP → đúng IP đó (/32); CIDR tối đa /24;
+   - hạn giờ mặc định 8 giờ, rps 5, tối đa top-1000 port, cấm tag `dos`/`fuzz`/`intrusive`/`brute-force`.
+3. Người dùng từ chối hoặc mơ hồ ("chắc được", "của bạn tôi") thì **dừng**, không tạo engagement.
+
+Dải lớn hơn /24, quét full port hay nhiều target cùng lúc cần file `scope.yaml` viết tay và `reconpilot init`.
+
 ## 1. Mở đầu: đọc scope trước mọi thứ
 
 Gọi `scope_show` và ghi nhận:

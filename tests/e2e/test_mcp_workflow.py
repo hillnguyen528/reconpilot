@@ -26,7 +26,7 @@ from reconpilot.mcp_server import MAX_BYTES
 pytestmark = pytest.mark.e2e
 
 EXPECTED_TOOLS = {
-    "scope_show", "run_start", "run_status", "assets_query", "asset_detail", "findings_query", "evidence_get",
+    "engagement_init", "scope_show", "run_start", "run_status", "assets_query", "asset_detail", "findings_query", "evidence_get",
     "targeted_scan", "job_status", "validate_finding", "finding_update", "diff", "report_build",
 }
 RUN_TIMEOUT = 900

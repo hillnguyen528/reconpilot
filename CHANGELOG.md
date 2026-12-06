@@ -5,11 +5,19 @@
 ## [0.3.0] - 2026-12-06
 
 ### Thêm
+- Lệnh OpenCode `/recon <ip|domain|url> [profile]`: planner hỏi xác nhận cấp phép, tạo engagement, chạy pipeline,
+  giao analyst/validator/reporter và trả về báo cáo.
+- MCP tool `engagement_init`: sinh scope hẹp từ một target (domain + subdomain, IP /32, CIDR ≤ /24), có hạn giờ
+  và giới hạn thận trọng; bắt buộc `authorized_by` + `authorization_ref`; ghi audit_log.
+- `reconpilot mcp` chạy được khi chưa có workspace và tự theo engagement hiện hành.
 - 6 skill OpenCode cho giai đoạn recon/scan trong `.opencode/skills/`: `recon-methodology`, `scope-discipline`,
   `attack-surface-triage`, `service-playbook`, `finding-validation`, `report-writing`.
 - Mỗi agent được cấp quyền nạp đúng skill của vai trò mình; prompt agent chỉ dẫn khi nào nạp skill nào.
 - Contract test cho skill: frontmatter hợp lệ, skill tự chứa, không nhắc tool ngoài quyền của agent, tag nuclei hợp lệ.
 - Tài liệu PDF hướng dẫn cài từng bước trên Windows (`docs/ReconPilot-HuongDan-Windows.pdf`).
+
+### Đổi
+- `opencode.json` gọi `.venv/bin/reconpilot mcp`, không cần kích hoạt venv trước khi mở OpenCode.
 
 ## [0.2.0] - 2026-12-06
 

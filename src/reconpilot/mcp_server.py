@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import functools
+import inspect
 import json
 import secrets
 import subprocess
@@ -43,20 +45,96 @@ def _fit(payload: dict, list_key: str | None = None, offset: int = 0) -> str:
     return s
 
 
-def build_server(ws: Workspace) -> FastMCP:
-    mcp = FastMCP("reconpilot")
+NO_ENGAGEMENT = ("chưa có engagement. Hỏi người dùng target và xác nhận cấp phép, rồi gọi engagement_init "
+                 "(hoặc chạy `reconpilot init --scope <file>`).")
+
+
+def _current_changed(ws: Workspace) -> bool:
+    """Người dùng vừa `reconpilot init` engagement khác từ CLI thì server đổi theo."""
+    try:
+        return Workspace.resolve().path != ws.path
+    except FileNotFoundError:
+        return False
+
+
+class NoEngagement(RuntimeError):
+    pass
+
+
+def _guard(fn):
+    """Chưa có engagement -> trả JSON hướng dẫn thay vì lỗi chung chung của MCP."""
+    if inspect.iscoroutinefunction(fn):
+        @functools.wraps(fn)
+        async def aw(*a, **k):
+            try:
+                return await fn(*a, **k)
+            except NoEngagement:
+                return _fit({"error": NO_ENGAGEMENT})
+        return aw
+
+    @functools.wraps(fn)
+    def w(*a, **k):
+        try:
+            return fn(*a, **k)
+        except NoEngagement:
+            return _fit({"error": NO_ENGAGEMENT})
+    return w
+
+
+def build_server(ws: Workspace | None = None) -> FastMCP:
+    _mcp = FastMCP("reconpilot")
+
+    class _Reg:
+        def tool(self):
+            return lambda fn: _mcp.tool()(_guard(fn))
+
+    mcp = _Reg()
+    state: dict = {"ws": ws, "fixed": ws is not None}
+
+    def W() -> Workspace:
+        """Workspace hiện hành: cố định nếu server chạy với --workspace, nếu không thì đọc workspace/.current."""
+        if state["fixed"] or state["ws"] is not None and not _current_changed(state["ws"]):
+            return state["ws"]
+        try:
+            state["ws"] = Workspace.resolve()
+        except FileNotFoundError:
+            raise NoEngagement(NO_ENGAGEMENT) from None
+        return state["ws"]
 
     def repo():
-        return ws.repo()
+        return W().repo()
 
     def latest_run() -> str | None:
         r = repo().one("SELECT id FROM runs ORDER BY id DESC LIMIT 1")
         return r["id"] if r else None
 
     @mcp.tool()
+    def engagement_init(target: str, authorized_by: str, authorization_ref: str,
+                        mode: Literal["passive", "active"] = "active", hours: int = 8,
+                        include_subdomains: bool = True,
+                        ports: Literal["none", "top-100", "top-1000"] = "top-1000") -> str:
+        """Tạo engagement cho MỘT target (IP, CIDR ≤ /24, domain hoặc URL) và chuyển sang nó.
+        CHỈ gọi sau khi người dùng xác nhận có quyền quét target; ghi rõ ai cấp phép và căn cứ."""
+        from .quickstart import TargetError, create_engagement
+        try:
+            new_ws, data = create_engagement(target, authorized_by, authorization_ref, mode=mode, hours=hours,
+                                             include_subdomains=include_subdomains, ports=ports)
+        except (TargetError, ValueError) as e:
+            return _fit({"error": str(e)})
+        state["ws"] = new_ws
+        state["fixed"] = True   # các tool sau dùng đúng engagement vừa tạo
+        new_ws.repo().audit(None, "mcp:planner", "engagement_init",
+                            [data["engagement"], data["authorized_by"], data["authorization_ref"]], None, 0, 0)
+        sc = new_ws.scope()
+        a = sc.active_allowed()
+        return _fit({"engagement": data["engagement"], "workspace": str(new_ws.path),
+                     "include": data["include"], "mode": mode, "valid_until": data["valid_until"],
+                     "limits": data["limits"], "active_allowed": a.allowed, "reason": a.reason})
+
+    @mcp.tool()
     def scope_show() -> str:
         """Scope rút gọn, mode, thời hạn cấp phép và việc active có được phép lúc này không."""
-        sc = ws.scope()
+        sc = W().scope()
         a = sc.active_allowed()
         c = sc.cfg
         return _fit({"engagement": c.engagement, "authorized_by": c.authorized_by, "authorization_ref": c.authorization_ref,
@@ -71,13 +149,13 @@ def build_server(ws: Workspace) -> FastMCP:
         """Chạy pipeline nền. Trả run_id; theo dõi bằng run_status."""
         from .pipeline import new_run_id
         rid = new_run_id()
-        cmd = [sys.executable, "-m", "reconpilot.cli", "run", "--workspace", str(ws.path), "--profile", profile,
+        cmd = [sys.executable, "-m", "reconpilot.cli", "run", "--workspace", str(W().path), "--profile", profile,
                "--run-id", rid, "--actor", "mcp:planner"]
         if stages:
             cmd += ["--stages", ",".join(stages)]
-        log = open(ws.runs_dir / f"{rid}.log", "ab")
+        log = open(W().runs_dir / f"{rid}.log", "ab")
         subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
-        return _fit({"run_id": rid, "profile": profile, "stages": stages, "log": str(ws.runs_dir / f"{rid}.log")})
+        return _fit({"run_id": rid, "profile": profile, "stages": stages, "log": str(W().runs_dir / f"{rid}.log")})
 
     @mcp.tool()
     def run_status(run_id: Optional[str] = None) -> str:
@@ -95,7 +173,7 @@ def build_server(ws: Workspace) -> FastMCP:
         findings = {f"{x['severity']}/{x['status']}": x["c"] for x in r.q(
             "SELECT severity, status, COUNT(*) c FROM findings WHERE last_seen_run=? GROUP BY 1,2", run_id)}
         return _fit({"run_id": run_id, "profile": run["profile"], "status": run["status"],
-                     "running": (ws.runs_dir / f"{run_id}.pid").exists(), "stages": stages,
+                     "running": (W().runs_dir / f"{run_id}.pid").exists(), "stages": stages,
                      "assets": assets, "findings": findings})
 
     @mcp.tool()
@@ -182,7 +260,7 @@ def build_server(ws: Workspace) -> FastMCP:
         Giới hạn cứng: 3 targeted scan mỗi run."""
         from .targeted import ACTIONS, MAX_ASSETS, MAX_JOBS_PER_RUN, TAG_RE
         r = repo()
-        sc = ws.scope()
+        sc = W().scope()
         a = sc.active_allowed()
         if not a.allowed:
             return _fit({"error": f"active bị từ chối: {a.reason}"})
@@ -205,8 +283,8 @@ def build_server(ws: Workspace) -> FastMCP:
         jid = f"j{secrets.token_hex(4)}"
         r.x("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)", jid, run_id, action, json.dumps(asset_ids),
             json.dumps(tags or []), "queued", now(), None, None)
-        log = open(ws.runs_dir / f"{jid}.log", "ab")
-        subprocess.Popen([sys.executable, "-m", "reconpilot.cli", "job", jid, "--workspace", str(ws.path)],
+        log = open(W().runs_dir / f"{jid}.log", "ab")
+        subprocess.Popen([sys.executable, "-m", "reconpilot.cli", "job", jid, "--workspace", str(W().path)],
                          stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         return _fit({"job_id": jid, "run_id": run_id, "action": action, "assets": asset_ids})
 
@@ -225,7 +303,7 @@ def build_server(ws: Workspace) -> FastMCP:
         f = r.one("SELECT * FROM findings WHERE id=?", finding_id)
         if not f:
             return _fit({"error": "không có finding"})
-        ctx = make_context(ws, f["last_seen_run"], actor="mcp:validator", log=lambda *_: None)
+        ctx = make_context(W(), f["last_seen_run"], actor="mcp:validator", log=lambda *_: None)
         if not ctx.scope.active_allowed().allowed:
             return _fit({"error": "active bị từ chối, không chạy lại được"})
         res = await validate_findings(ctx, [f], rerun=True, tag=f"f{finding_id}")
@@ -268,13 +346,13 @@ def build_server(ws: Workspace) -> FastMCP:
         from .report.builder import build
         run_id = run_id or latest_run()
         if executive_summary:
-            d = ws.reports / run_id
+            d = W().reports / run_id
             d.mkdir(parents=True, exist_ok=True)
             (d / "executive_summary.md").write_text(executive_summary[:20000], encoding="utf-8")
-        return _fit({"path": str(build(ws, run_id, format))})
+        return _fit({"path": str(build(W(), run_id, format))})
 
-    return mcp
+    return _mcp
 
 
-def serve(ws: Workspace) -> None:
+def serve(ws: Workspace | None) -> None:
     build_server(ws).run()

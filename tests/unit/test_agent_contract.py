@@ -6,6 +6,7 @@ quyền rộng hơn spec, skill hỏng frontmatter, hoặc shell/webfetch bị m
 from __future__ import annotations
 
 import asyncio
+import fnmatch
 import json
 import re
 import shutil
@@ -22,9 +23,9 @@ ROOT = Path(__file__).resolve().parents[2]
 AGENT_DIR = ROOT / ".opencode" / "agent"
 SKILL_DIR = ROOT / ".opencode" / "skills"
 
-# Bảng "4 agent OpenCode" trong spec: agent -> MCP tool được dùng
+# Bảng "4 agent OpenCode" trong spec: agent -> MCP tool được dùng (+ engagement_init cho lệnh /recon)
 SPEC = {
-    "planner": {"scope_show", "run_start", "run_status", "diff"},
+    "planner": {"engagement_init", "scope_show", "run_start", "run_status", "diff"},
     "analyst": {"scope_show", "assets_query", "asset_detail", "targeted_scan", "job_status"},
     "validator": {"findings_query", "evidence_get", "validate_finding", "finding_update"},
     "reporter": {"findings_query", "diff", "report_build"},
@@ -78,9 +79,21 @@ def test_agent_files_exist():
 def test_opencode_json():
     cfg = json.loads((ROOT / "opencode.json").read_text())
     srv = cfg["mcp"]["servers"]["reconpilot"]
-    assert srv["type"] == "local" and srv["command"][:2] == ["reconpilot", "mcp"]
+    assert srv["type"] == "local" and srv["command"] == [".venv/bin/reconpilot", "mcp"]
     deny = {p["action"] for p in cfg["permissions"] if p["effect"] == "deny"}
     assert {"shell", "webfetch", "websearch"} <= deny
+    # agent không thuộc ReconPilot (build, plan, general...) không được chạm tool mạng, kể cả qua code mode
+    assert {"reconpilot_*", "execute", "subagent"} <= deny
+    assert cfg["default_agent"] == "planner"
+
+
+def effective(perms: list[dict], action: str, resource: str = "*") -> str | None:
+    """Rule khớp sau cùng thắng (cách OpenCode áp dụng permissions)."""
+    eff = None
+    for p in perms:
+        if fnmatch.fnmatchcase(action, p["action"]) and fnmatch.fnmatchcase(resource, p["resource"]):
+            eff = p["effect"]
+    return eff
 
 
 @pytest.mark.parametrize("name", sorted(SPEC))
@@ -100,6 +113,25 @@ def test_prompt_only_mentions_allowed_tools(name, mcp_tools):
     meta, body = load_agent(name)
     mentioned = {t for t in mcp_tools if re.search(rf"\b{t}\b", body)}
     assert mentioned <= SPEC[name], f"{name}: prompt nhắc tool không được phép {mentioned - SPEC[name]}"
+
+
+def test_recon_command(mcp_tools):
+    """/recon <target> [profile]: chạy bằng planner, bắt buộc hỏi cấp phép trước engagement_init."""
+    text = (ROOT / ".opencode" / "command" / "recon.md").read_text(encoding="utf-8")
+    _, fm, body = text.split("---", 2)
+    meta = yaml.safe_load(fm)
+    assert meta["agent"] == "planner" and "$1" in body and "$2" in body
+    assert "!`" not in body, "không chạy shell trong command"
+    assert body.index("`question`") < body.index("`engagement_init`"), "phải hỏi cấp phép trước khi tạo engagement"
+    mentioned = {t for t in mcp_tools if re.search(rf"\b{t}\b", body)}
+    assert "engagement_init" in mentioned and mentioned <= SPEC["planner"], mentioned
+
+
+def test_planner_can_ask_user():
+    meta, _ = load_agent("planner")
+    assert {"action": "question", "resource": "*", "effect": "allow"} in meta["permissions"]
+    for name in ("analyst", "validator", "reporter"):
+        assert not any(p["action"] == "question" for p in allowed(load_agent(name)[0]))
 
 
 def test_planner_delegates_only_to_subagents():
@@ -171,3 +203,10 @@ def test_opencode_parses_agents():
         assert ("shell", "deny") in perms
         skills = {p["resource"] for p in agents[name]["permissions"] if p["action"] == "skill" and p["effect"] == "allow"}
         assert skills == SKILLS[name]
+    # quyền hiệu lực sau khi gộp rule gốc + rule agent: mỗi tool chỉ mở cho đúng agent trong SPEC
+    all_tools = set().union(*SPEC.values())
+    for aid, a in agents.items():
+        for tool in all_tools:
+            want = "allow" if tool in SPEC.get(aid, set()) else "deny"
+            assert effective(a["permissions"], f"reconpilot_{tool}") == want, (aid, tool)
+        assert effective(a["permissions"], "execute") == "deny", aid

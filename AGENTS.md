@@ -7,3 +7,4 @@
 - Tối đa 3 lần `targeted_scan` mỗi run, mỗi lần ≤ 20 asset.
 - Không được đặt `confirmed` cho finding có confidence < 70; được hạ xuống `false_positive` kèm ghi chú lý do.
 - Nạp skill của vai trò mình (`.opencode/skills/`) trước khi bắt đầu; skill là hướng dẫn, không mở thêm quyền.
+- Chỉ gọi `engagement_init` sau khi người dùng xác nhận cấp phép (ai cấp phép, căn cứ). Không xác nhận thì dừng.

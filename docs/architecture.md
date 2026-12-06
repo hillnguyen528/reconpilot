@@ -81,6 +81,12 @@ sau đó allow đúng các tool `reconpilot_<tool>` của vai trò đó. Planner
 validator và reporter. `tests/unit/test_agent_contract.py` giữ cho cấu hình này luôn khớp với bảng trong spec
 và với danh sách tool thật của MCP server.
 
+Lệnh `/recon <target>` (`.opencode/command/recon.md`) chạy bằng planner. Planner hỏi người dùng xác nhận cấp phép
+qua tool `question`, rồi mới gọi `engagement_init`. Tool này (`quickstart.py`) chuẩn hóa target, sinh `scope.yaml`
+hẹp nhất có thể vào `workspace/<target>/`, tạo DB và đặt engagement hiện hành. Không có `authorized_by` và
+`authorization_ref` thì tool từ chối. MCP server không gắn cứng với một workspace: mỗi lần gọi tool, nó đọc
+engagement hiện hành (trừ khi chạy với `--workspace`).
+
 Skill trong `.opencode/skills/<tên>/SKILL.md` là kiến thức theo vai trò (phương pháp recon, kỷ luật scope, xếp hạng
 bề mặt tấn công, playbook dịch vụ, xác minh finding, viết báo cáo). Agent nạp skill qua quyền `skill` theo tên.
 Vì agent bị chặn `read`, mỗi skill phải gói gọn trong một file `SKILL.md`, không có file phụ.
