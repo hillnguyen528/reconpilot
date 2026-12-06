@@ -1,0 +1,19 @@
+# Mẫu scope cho một engagement. Không có văn bản cấp phép thì không quét.
+engagement: acme-2026-12
+authorized_by: "Nguyễn Văn A <a@acme.vn>"
+authorization_ref: "SOW-2026-112"
+valid_from: 2026-12-06T08:00:00+07:00
+valid_until: 2026-12-20T18:00:00+07:00
+mode: active            # passive | active
+include:
+  domains: ["acme.vn", "*.acme.vn"]
+  cidrs: ["203.0.113.0/26"]
+exclude:
+  domains: ["payment.acme.vn"]
+  cidrs: []
+limits:
+  rps_per_host: 10
+  max_concurrency: 25
+  ports: top-1000
+  nuclei_severity: [low, medium, high, critical]
+  nuclei_exclude_tags: [dos, fuzz, intrusive, brute-force]

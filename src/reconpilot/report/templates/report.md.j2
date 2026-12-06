@@ -1,0 +1,117 @@
+# Báo cáo recon — {{ scope.engagement }} / {{ run.id }}
+
+## 1. Tóm tắt điều hành
+
+{% if executive_summary %}
+{{ executive_summary }}
+{% else %}
+Lần chạy `{{ run.id }}` (profile `{{ run.profile }}`) ghi nhận **{{ findings|length }}** finding trong báo cáo chính (độ tin cậy ≥ {{ min_conf }}) và **{{ appendix|length }}** finding ở phụ lục.
+
+| Mức độ | Tổng | Confirmed | Likely | Unverified |
+|---|---|---|---|---|
+{% for s, c in sev_counts.items() %}
+| {{ s }} | {{ c.total }} | {{ c.confirmed }} | {{ c.likely }} | {{ c.unverified }} |
+{% endfor %}
+
+**Việc cần làm trước**
+{% for f in top %}
+{{ loop.index }}. **{{ f.title }}** ({{ f.severity }}, {{ f.status }}) trên `{{ f.matched_at }}` — {{ f.extra.remediation or "xem chi tiết finding #" ~ f.id }}
+{% else %}
+- Không có finding nào từ mức low trở lên đủ độ tin cậy.
+{% endfor %}
+{% endif %}
+
+## 2. Scope và cấp phép
+
+- Engagement: `{{ scope.engagement }}` — cấp phép bởi {{ scope.authorized_by }}, tham chiếu `{{ scope.authorization_ref }}`
+- Hiệu lực: {{ scope.valid_from }} → {{ scope.valid_until }}, mode `{{ scope.mode }}`
+- Include: {{ scope.include.domains|join(", ") or "-" }} | CIDR {{ scope.include.cidrs|join(", ") or "-" }}
+- Exclude: {{ scope.exclude.domains|join(", ") or "-" }} | CIDR {{ scope.exclude.cidrs|join(", ") or "-" }}
+- Giới hạn: {{ scope.limits.rps_per_host }} rps/host, concurrency {{ scope.limits.max_concurrency }}, ports {{ scope.limits.ports }}
+- Run: {{ run.started_at }} → {{ run.finished_at or "đang chạy" }} (`{{ run.status }}`), scope sha256 `{{ run.scope_sha256[:16] }}…`
+
+| Stage | Trạng thái | Ghi chú |
+|---|---|---|
+{% for s in stages %}
+| {{ s.stage }} | {{ s.status }} | {{ (s.error or "")|replace("|", "/") }} |
+{% endfor %}
+
+## 3. Bề mặt tấn công
+
+Host: **{{ surface.subdomain }}** · IP: **{{ surface.ip }}** · Service: **{{ surface.service }}** · Web endpoint: **{{ surface.url }}** · URL crawl: **{{ surface.crawled_urls }}**
+
+| Service | Tên | Sản phẩm / phiên bản |
+|---|---|---|
+{% for s in services %}
+| {{ s.ip }}:{{ s.port }}/{{ s.proto }} | {{ s.name or "" }} | {{ s.product or "" }} {{ s.version or "" }} |
+{% endfor %}
+
+| Web endpoint | Status | Title | Server | CDN |
+|---|---|---|---|---|
+{% for e in endpoints %}
+| {{ e.url }} | {{ e.status }} | {{ (e.title or "")|replace("|", "/") }} | {{ e.server or "" }} | {{ e.cdn or "" }} |
+{% endfor %}
+
+**Top công nghệ:** {% for t, n in tech %}`{{ t }}`{% if n > 1 %} ×{{ n }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}-{% endfor %}
+
+
+## 4. Thay đổi so với lần trước
+
+{% for c in changes %}
+- `{{ c.kind }}` {{ c.old_value or "" }}{% if c.old_value and c.new_value %} → {% endif %}{{ c.new_value or "" }}
+{% else %}
+- Không có thay đổi (hoặc đây là run đầu tiên).
+{% endfor %}
+
+## 5. Finding
+
+{% for f in findings %}
+### F-{{ f.id }} · {{ f.title }}
+
+- **Severity:** {{ f.severity }}{% if f.cve %} · **CVE:** {{ f.cve }}{% endif %}{% if f.cvss %} · **CVSS:** {{ f.cvss }}{% endif %}
+
+- **Confidence / status:** {{ f.confidence }} / `{{ f.status }}` ({{ (f.extra.validation or [])|join("; ") }})
+- **Asset:** `{{ f.matched_at }}`{% if f.also %} (+ {{ f.also|length }} host cùng nội dung: {{ f.also|join(", ") }}){% endif %}
+
+- **Nguồn:** {{ f.source }} `{{ f.template_id }}`
+- **Evidence:** `{{ f.ev_path }}` dòng {{ f.line_no }}, sha256 `{{ f.ev_sha }}`
+
+```text
+{{ f.excerpt }}
+```
+
+- **Tái hiện (không phá hoại):** `{{ f.extra.repro }}`
+- **Khắc phục:** {{ f.extra.remediation or "Cập nhật phần mềm / cấu hình theo khuyến nghị của nhà cung cấp." }}
+{% if f.extra.references %}
+- **Tham chiếu:** {{ f.extra.references|join(", ") }}
+{% endif %}
+
+{% else %}
+Không có finding nào đạt độ tin cậy ≥ {{ min_conf }}.
+{% endfor %}
+
+## 6. Phụ lục
+
+### 6.1 Finding chưa xác minh (confidence < {{ min_conf }})
+
+{% for f in appendix %}
+- F-{{ f.id }} {{ f.title }} ({{ f.severity }}, {{ f.confidence }}) — `{{ f.matched_at }}` — evidence `{{ f.ev_path }}`:{{ f.line_no }}
+{% else %}
+- Không có.
+{% endfor %}
+
+### 6.2 Danh mục tài sản
+
+| Loại | Giá trị | In scope | Ghi chú |
+|---|---|---|---|
+{% for a in assets %}
+| {{ a.type }} | {{ a.value }} | {{ "yes" if a.in_scope else "no" }}{% if a.third_party %} (third-party){% endif %}{% if a.wildcard %} (wildcard){% endif %} | {{ a.reason or "" }} |
+{% endfor %}
+
+### 6.3 Audit log
+
+| Thời gian | Actor | Tool | Lệnh | Exit | ms |
+|---|---|---|---|---|---|
+{% for a in audit %}
+| {{ a.ts }} | {{ a.actor }} | {{ a.tool }} | `{{ a.argv|replace("|", "/")|truncate(160) }}` | {{ a.exit_code }} | {{ a.duration_ms }} |
+{% endfor %}

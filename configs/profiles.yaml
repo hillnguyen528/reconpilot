@@ -1,0 +1,22 @@
+# Profile mặc định. scope.yaml (limits) luôn có thể hạ thấp hơn: rps, ports, severity.
+passive:
+  stages: [subdomains, dns, scope_filter, crawl, diff]
+  ports: none
+  nuclei_severity: []
+  rps: 1
+standard:
+  stages: [subdomains, dns, scope_filter, ports, http, crawl, vulns, tls_headers, validate, diff]
+  ports: top-1000
+  nuclei_severity: [medium, high, critical]
+  rps: 10
+  naabu_rate: 300
+  katana_depth: 2
+deep:
+  stages: [subdomains, dns, scope_filter, ports, http, crawl, vulns, tls_headers, validate, diff]
+  ports: full
+  nmap_sv: true
+  nuclei_severity: [low, medium, high, critical]
+  rps: 5
+  naabu_rate: 150
+  katana_depth: 3
+  stage_timeouts: {ports: 10800, vulns: 7200}

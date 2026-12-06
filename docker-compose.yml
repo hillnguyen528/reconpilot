@@ -1,0 +1,8 @@
+services:
+  reconpilot:
+    build: .
+    image: reconpilot:0.1
+    volumes:
+      - ./workspace:/app/workspace
+      - ./configs:/app/configs
+    cap_add: [NET_RAW, NET_ADMIN]

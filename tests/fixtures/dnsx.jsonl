@@ -1,0 +1,1 @@
+{"host":"scanme.nmap.org","ttl":2469,"resolver":["1.0.0.1:53","8.8.8.8:53","8.8.4.4:53"],"a":["45.33.32.156"],"aaaa":["2600:3c01::f03c:91ff:fe18:bb2f"],"all":["scanme.nmap.org.\t2469\tIN\tA\t45.33.32.156","scanme.nmap.org.\t813\tIN\tAAAA\t2600:3c01::f03c:91ff:fe18:bb2f"],"status_code":"NOERROR","timestamp":"2026-12-06T18:34:39.18301+07:00","query-time":"489ms"}

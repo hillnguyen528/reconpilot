@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///opt/homebrew/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.993 scan initiated Sun Dec  6 18:49:28 2026 as: /opt/homebrew/bin/nmap -sV -Pn -T3 -&#45;open -p 22,80,9929,31337 -oX - -iL /tmp/nmap_sv.targets.txt -->
+<nmaprun scanner="nmap" args="/opt/homebrew/bin/nmap -sV -Pn -T3 -&#45;open -p 22,80,9929,31337 -oX - -iL /tmp/nmap_sv.targets.txt" start="1796557768" startstr="Sun Dec  6 18:49:28 2026" version="7.993" xmloutputversion="1.05">
+<scaninfo type="connect" protocol="tcp" numservices="4" services="22,80,9929,31337"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1796557768" endtime="1796557794"><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="45.33.32.156" addrtype="ipv4"/>
+<hostnames>
+<hostname name="scanme.nmap.org" type="PTR"/>
+</hostnames>
+<ports><port protocol="tcp" portid="22"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="ssh" product="OpenSSH" version="6.6.1p1 Ubuntu 2ubuntu2.13" extrainfo="Ubuntu Linux; protocol 2.0" ostype="Linux" method="probed" conf="10"><cpe>cpe:/a:openbsd:openssh:6.6.1p1</cpe><cpe>cpe:/o:linux:linux_kernel</cpe></service></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="http" product="Apache httpd" version="2.4.7" extrainfo="(Ubuntu)" method="probed" conf="10"><cpe>cpe:/a:apache:http_server:2.4.7</cpe></service></port>
+<port protocol="tcp" portid="9929"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="nping-echo" product="Nping echo" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="31337"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="ncat-chat" product="Ncat chat" extrainfo="users: nobody" tunnel="ssl" method="probed" conf="10"/></port>
+</ports>
+<times srtt="186363" rttvar="80786" to="509507"/>
+</host>
+<runstats><finished time="1796557794" timestr="Sun Dec  6 18:49:54 2026" summary="Nmap done at Sun Dec  6 18:49:54 2026; 1 IP address (1 host up) scanned in 25.48 seconds" elapsed="25.48" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>

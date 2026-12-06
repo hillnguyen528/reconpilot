@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReconPilot — {{ scope.engagement }} / {{ run.id }}</title>
+<style>
+  :root { --fg:#1d232b; --muted:#5f6b78; --line:#dde2e8; --bg:#fff; --soft:#f5f7f9;
+          --critical:#8e1b1b; --high:#c0392b; --medium:#c77700; --low:#2b6cb0; --info:#5f6b78; }
+  * { box-sizing:border-box; }
+  body { font:15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg);
+         max-width:1100px; margin:0 auto; padding:32px 24px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:20px; margin:40px 0 12px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:16px; margin:0 0 8px; }
+  .muted { color:var(--muted); }
+  table { border-collapse:collapse; width:100%; margin:8px 0 16px; font-size:14px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-weight:600; }
+  code, pre { font:13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background:var(--soft); border:1px solid var(--line); padding:10px 12px; overflow:auto; max-height:360px; white-space:pre-wrap; }
+  .kpis { display:flex; gap:12px; flex-wrap:wrap; }
+  .kpi { border:1px solid var(--line); border-radius:8px; padding:10px 14px; min-width:120px; }
+  .kpi b { display:block; font-size:22px; }
+  .sev { display:inline-block; padding:1px 8px; border-radius:10px; color:#fff; font-size:12px; font-weight:600; text-transform:uppercase; }
+  .sev.critical{background:var(--critical)} .sev.high{background:var(--high)} .sev.medium{background:var(--medium)}
+  .sev.low{background:var(--low)} .sev.info,.sev.unknown{background:var(--info)}
+  .finding { border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:12px 0; }
+  .finding dl { display:grid; grid-template-columns:150px 1fr; gap:4px 12px; margin:8px 0; }
+  .finding dt { color:var(--muted); } .finding dd { margin:0; overflow-wrap:anywhere; }
+  details summary { cursor:pointer; font-weight:600; margin:8px 0; }
+</style>
+</head>
+<body>
+<h1>Báo cáo recon — {{ scope.engagement }}</h1>
+<div class="muted">Run <code>{{ run.id }}</code> · profile <code>{{ run.profile }}</code> · {{ run.started_at }} → {{ run.finished_at or "đang chạy" }} · {{ run.status }}</div>
+
+<h2>1. Tóm tắt điều hành</h2>
+{% if executive_summary %}
+<pre>{{ executive_summary }}</pre>
+{% else %}
+<p><b>{{ findings|length }}</b> finding trong báo cáo chính (độ tin cậy ≥ {{ min_conf }}), <b>{{ appendix|length }}</b> finding ở phụ lục.</p>
+<table><tr><th>Mức độ</th><th>Tổng</th><th>Confirmed</th><th>Likely</th><th>Unverified</th></tr>
+{% for s, c in sev_counts.items() %}<tr><td><span class="sev {{ s }}">{{ s }}</span></td><td>{{ c.total }}</td><td>{{ c.confirmed }}</td><td>{{ c.likely }}</td><td>{{ c.unverified }}</td></tr>{% endfor %}
+</table>
+<p><b>Việc cần làm trước</b></p>
+<ol>{% for f in top %}<li><b>{{ f.title }}</b> ({{ f.severity }}, {{ f.status }}) trên <code>{{ f.matched_at }}</code> — {{ f.extra.remediation or "xem F-" ~ f.id }}</li>{% else %}<li>Không có finding từ mức low trở lên đủ độ tin cậy.</li>{% endfor %}</ol>
+{% endif %}
+
+<h2>2. Scope và cấp phép</h2>
+<table>
+<tr><th>Cấp phép</th><td>{{ scope.authorized_by }} · <code>{{ scope.authorization_ref }}</code></td></tr>
+<tr><th>Hiệu lực</th><td>{{ scope.valid_from }} → {{ scope.valid_until }} · mode <code>{{ scope.mode }}</code></td></tr>
+<tr><th>Include</th><td>{{ scope.include.domains|join(", ") or "-" }} · CIDR {{ scope.include.cidrs|join(", ") or "-" }}</td></tr>
+<tr><th>Exclude</th><td>{{ scope.exclude.domains|join(", ") or "-" }} · CIDR {{ scope.exclude.cidrs|join(", ") or "-" }}</td></tr>
+<tr><th>Giới hạn</th><td>{{ scope.limits.rps_per_host }} rps/host · concurrency {{ scope.limits.max_concurrency }} · ports {{ scope.limits.ports }}</td></tr>
+</table>
+<table><tr><th>Stage</th><th>Trạng thái</th><th>Ghi chú</th></tr>
+{% for s in stages %}<tr><td>{{ s.stage }}</td><td>{{ s.status }}</td><td>{{ s.error or "" }}</td></tr>{% endfor %}
+</table>
+
+<h2>3. Bề mặt tấn công</h2>
+<div class="kpis">
+  <div class="kpi"><b>{{ surface.subdomain }}</b>host</div><div class="kpi"><b>{{ surface.ip }}</b>IP</div>
+  <div class="kpi"><b>{{ surface.service }}</b>service</div><div class="kpi"><b>{{ surface.url }}</b>web endpoint</div>
+  <div class="kpi"><b>{{ surface.crawled_urls }}</b>URL crawl</div>
+</div>
+<table><tr><th>Service</th><th>Tên</th><th>Sản phẩm / phiên bản</th></tr>
+{% for s in services %}<tr><td><code>{{ s.ip }}:{{ s.port }}/{{ s.proto }}</code></td><td>{{ s.name or "" }}</td><td>{{ s.product or "" }} {{ s.version or "" }}</td></tr>{% endfor %}
+</table>
+<table><tr><th>Web endpoint</th><th>Status</th><th>Title</th><th>Server</th><th>CDN</th></tr>
+{% for e in endpoints %}<tr><td><code>{{ e.url }}</code></td><td>{{ e.status }}</td><td>{{ e.title or "" }}</td><td>{{ e.server or "" }}</td><td>{{ e.cdn or "" }}</td></tr>{% endfor %}
+</table>
+<p><b>Top công nghệ:</b> {% for t, n in tech %}<code>{{ t }}</code>{% if not loop.last %}, {% endif %}{% else %}-{% endfor %}</p>
+
+<h2>4. Thay đổi so với lần trước</h2>
+<ul>{% for c in changes %}<li><code>{{ c.kind }}</code> {{ c.old_value or "" }}{% if c.old_value and c.new_value %} → {% endif %}{{ c.new_value or "" }}</li>{% else %}<li>Không có thay đổi (hoặc đây là run đầu tiên).</li>{% endfor %}</ul>
+
+<h2>5. Finding</h2>
+{% for f in findings %}
+<div class="finding">
+  <h3><span class="sev {{ f.severity }}">{{ f.severity }}</span> F-{{ f.id }} · {{ f.title }}</h3>
+  <dl>
+    {% if f.cve %}<dt>CVE / CVSS</dt><dd>{{ f.cve }} {{ f.cvss or "" }}</dd>{% endif %}
+    <dt>Confidence</dt><dd>{{ f.confidence }} · <code>{{ f.status }}</code> — {{ (f.extra.validation or [])|join("; ") }}</dd>
+    <dt>Asset</dt><dd><code>{{ f.matched_at }}</code>{% if f.also %} (+{{ f.also|length }}: {{ f.also|join(", ") }}){% endif %}</dd>
+    <dt>Nguồn</dt><dd>{{ f.source }} · <code>{{ f.template_id }}</code></dd>
+    <dt>Evidence</dt><dd><code>{{ f.ev_path }}</code> dòng {{ f.line_no }} · sha256 <code>{{ f.ev_sha }}</code></dd>
+    <dt>Tái hiện</dt><dd><code>{{ f.extra.repro }}</code></dd>
+    <dt>Khắc phục</dt><dd>{{ f.extra.remediation or "Cập nhật phần mềm / cấu hình theo khuyến nghị của nhà cung cấp." }}</dd>
+    {% if f.extra.references %}<dt>Tham chiếu</dt><dd>{{ f.extra.references|join(", ") }}</dd>{% endif %}
+  </dl>
+  <pre>{{ f.excerpt }}</pre>
+</div>
+{% else %}
+<p>Không có finding nào đạt độ tin cậy ≥ {{ min_conf }}.</p>
+{% endfor %}
+
+<h2>6. Phụ lục</h2>
+<details><summary>Finding chưa xác minh ({{ appendix|length }})</summary>
+<table><tr><th>ID</th><th>Tiêu đề</th><th>Severity</th><th>Conf.</th><th>Target</th></tr>
+{% for f in appendix %}<tr><td>F-{{ f.id }}</td><td>{{ f.title }}</td><td>{{ f.severity }}</td><td>{{ f.confidence }}</td><td><code>{{ f.matched_at }}</code></td></tr>{% endfor %}
+</table></details>
+<details><summary>Danh mục tài sản ({{ assets|length }})</summary>
+<table><tr><th>Loại</th><th>Giá trị</th><th>In scope</th><th>Lý do</th></tr>
+{% for a in assets %}<tr><td>{{ a.type }}</td><td><code>{{ a.value }}</code></td><td>{{ "yes" if a.in_scope else "no" }}{% if a.third_party %} (third-party){% endif %}{% if a.wildcard %} (wildcard){% endif %}</td><td>{{ a.reason or "" }}</td></tr>{% endfor %}
+</table></details>
+<details><summary>Audit log ({{ audit|length }})</summary>
+<table><tr><th>Thời gian</th><th>Actor</th><th>Tool</th><th>Lệnh</th><th>Exit</th><th>ms</th></tr>
+{% for a in audit %}<tr><td>{{ a.ts }}</td><td>{{ a.actor }}</td><td>{{ a.tool }}</td><td><code>{{ a.argv }}</code></td><td>{{ a.exit_code }}</td><td>{{ a.duration_ms }}</td></tr>{% endfor %}
+</table></details>
+</body>
+</html>

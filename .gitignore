@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Dữ liệu quét: không bao giờ commit
+workspace/*
+!workspace/.gitkeep
+configs/scope.yaml
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,20 @@
+# scanme.nmap.org: host do Nmap Project dựng sẵn để mọi người thử quét (http://scanme.nmap.org/).
+# Họ cho phép quét nhưng nhờ đừng quét dồn dập -> rps thấp, chỉ top-1000 port.
+engagement: scanme
+authorized_by: "Nmap Project (public test host)"
+authorization_ref: "http://scanme.nmap.org/"
+valid_from: 2026-12-01T00:00:00+07:00
+valid_until: 2027-12-31T23:59:59+07:00
+mode: active
+include:
+  domains: ["scanme.nmap.org"]
+  cidrs: ["45.33.32.156/32"]
+exclude:
+  domains: []
+  cidrs: []
+limits:
+  rps_per_host: 5
+  max_concurrency: 10
+  ports: top-1000
+  nuclei_severity: [low, medium, high, critical]
+  nuclei_exclude_tags: [dos, fuzz, intrusive, brute-force]
