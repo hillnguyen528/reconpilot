@@ -52,7 +52,7 @@ echo 'export PATH="$PATH:$HOME/go/bin"' >> ~/.zshrc && source ~/.zshrc
 nuclei -update-templates
 
 # 3. ReconPilot
-cd reconpilot
+git clone https://github.com/hillnguyen528/reconpilot.git && cd reconpilot
 uv venv --python 3.12 && source .venv/bin/activate && uv pip install -e .
 reconpilot doctor
 ```
@@ -86,8 +86,8 @@ for p in projectdiscovery/subfinder/v2/cmd/subfinder projectdiscovery/dnsx/cmd/d
 nuclei -update-templates
 sudo setcap cap_net_raw,cap_net_admin=eip "$(which naabu)"   # cho phép SYN scan không cần sudo
 
-# 3. ReconPilot: copy thư mục vào home của WSL (chạy trên /mnt/c chậm hơn nhiều)
-cp -r /mnt/c/Users/<tên-bạn>/Downloads/reconpilot ~/ && cd ~/reconpilot
+# 3. ReconPilot: clone vào home của WSL (chạy trên /mnt/c chậm hơn nhiều)
+cd ~ && git clone https://github.com/hillnguyen528/reconpilot.git && cd reconpilot
 uv venv --python 3.12 && source .venv/bin/activate && uv pip install -e .
 reconpilot doctor
 ```
@@ -99,7 +99,7 @@ Mở report từ WSL: `explorer.exe "$(wslpath -w workspace/scanme/reports/<run_
 Không cần cài Go/nmap; phiên bản tool đã được cố định trong image.
 
 ```bash
-cd reconpilot
+git clone https://github.com/hillnguyen528/reconpilot.git && cd reconpilot
 docker compose build
 docker compose run --rm reconpilot init --scope configs/scope.scanme.yaml
 docker compose run --rm -e RECONPILOT_ENGAGEMENT=scanme reconpilot run --profile standard

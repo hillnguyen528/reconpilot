@@ -15,7 +15,7 @@ sửa lỗi, viết test, cải thiện tài liệu hay thêm parser cho tool m�
 ## Quy trình
 
 ```bash
-git clone <repo-url> reconpilot && cd reconpilot
+git clone https://github.com/hillnguyen528/reconpilot.git reconpilot && cd reconpilot
 uv venv --python 3.12 && source .venv/bin/activate
 uv pip install -e '.[dev]'
 pytest -q && ruff check src tests

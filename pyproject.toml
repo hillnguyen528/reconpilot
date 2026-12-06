@@ -23,6 +23,10 @@ dependencies = [
   "mcp>=1.2",
 ]
 
+[project.urls]
+Homepage = "https://github.com/hillnguyen528/reconpilot"
+Issues = "https://github.com/hillnguyen528/reconpilot/issues"
+
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 
